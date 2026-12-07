@@ -28,7 +28,7 @@ BR2_OPTIMIZE_S=y
 # forces a strict major.minor match and fails. It stays correct as the kernel moves.
 BR2_KERNEL_HEADERS_CUSTOM_GIT=y
 BR2_KERNEL_HEADERS_CUSTOM_REPO_URL="https://github.com/flipperdevices/flipper-linux-kernel.git"
-BR2_KERNEL_HEADERS_CUSTOM_REPO_VERSION="4f4c1e72eb2a4f3de0da979d4ada7914a0cabe6b"
+BR2_KERNEL_HEADERS_CUSTOM_REPO_VERSION="24b600d451a5ab1e34627080f1ffee87113600a3"
 BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_7_0=y
 
 # Build the kernel Image + dtb natively from that same commit, using the committed
@@ -36,7 +36,7 @@ BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_7_0=y
 BR2_LINUX_KERNEL=y
 BR2_LINUX_KERNEL_CUSTOM_GIT=y
 BR2_LINUX_KERNEL_CUSTOM_REPO_URL="https://github.com/flipperdevices/flipper-linux-kernel.git"
-BR2_LINUX_KERNEL_CUSTOM_REPO_VERSION="4f4c1e72eb2a4f3de0da979d4ada7914a0cabe6b"
+BR2_LINUX_KERNEL_CUSTOM_REPO_VERSION="24b600d451a5ab1e34627080f1ffee87113600a3"
 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
 BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE="$(BR2_EXTERNAL_FLIPPEROS_RECOVERY_PATH)/board/flipperos-recovery/linux-recovery.defconfig"
 # Image.gz, staged as images/vmlinuz by external.mk: gzip is what arm64's own
