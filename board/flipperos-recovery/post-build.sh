@@ -77,8 +77,10 @@ done
 # (we run systemd as real PID 1, no initrd.target), nvme-cli's NVMe-over-Fabrics
 # autoconnect units have nothing to connect to on a recovery box, and ifupdown-scripts'
 # network.service runs ifup/ifdown (absent; NetworkManager owns the interfaces).
+# user-runtime-dir@ execs systemd-user-runtime-dir, which comes with logind (not
+# built); flipctl.service wants it for uid 1000, which recovery does not have.
 for u in NetworkManager-initrd NetworkManager-config-initrd NetworkManager-wait-online-initrd \
-         nvmf-autoconnect nvmefc-boot-connections network; do
+         nvmf-autoconnect nvmefc-boot-connections network user-runtime-dir@; do
 	rm -f "$TARGET/usr/lib/systemd/system/$u.service" "$TARGET/etc/systemd/system/$u.service"
 done
 
