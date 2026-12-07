@@ -115,7 +115,7 @@ make FLIPCTL_VERSION=<sha>
 | wpa_supplicant / iw / wireless-regdb | - | NM WiFi backend (MT7921U) + regdom |
 | dnsmasq | `BR2_PACKAGE_DNSMASQ` | DHCP on the recovery bridge `br0` (no gateway) |
 | umtprd | `BR2_PACKAGE_UMTPRD` (upstream) | MTP responder for the USB gadget (serves `/mnt/mtp`) |
-| flipper-usb-gadget | `BR2_PACKAGE_FLIPPER_USB_GADGET` | the configfs gadget engine, its composite unit, the `flipusb0` rename and udev rules - shared with the main OS |
+| flipper-usb-gadget | `BR2_PACKAGE_FLIPPER_USB_GADGET` | the configfs gadget engine, its composite unit, the `flipusb0` rename and udev rule - shared with the main OS |
 | linux-firmware (MediaTek MT7921 + BT) | `BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT7921(_BT)` | MT7961 WiFi + BT firmware blobs |
 | e2fsprogs (+resize2fs) / dosfstools / parted / gptfdisk | - | mkfs/repartition/repair/grow (`mkfs.ext4`, `resize2fs`, `mkfs.vfat`, `parted`, `sgdisk`) |
 | exfatprogs / ntfs-3g (+ntfsprogs) | `BR2_PACKAGE_EXFATPROGS` / `BR2_PACKAGE_NTFS_3G` | create/repair exFAT + NTFS (`mkfs.exfat`, `fsck.exfat`, `mkntfs`, `ntfsfix`, `ntfsresize`) and read-write NTFS via `ntfs-3g` FUSE |
@@ -177,7 +177,8 @@ MT7921U); `wireless-regdb` (regulatory DB - set country with `iw reg set <CC>`).
 
 **USB gadget** (`flipper-usb-gadget` package): `usb-gadget-setup.sh` (engine) + presets
 (`usb-ncm-msc-mtp-gadget.sh`, `usb-ncm-gadget.sh`, `usb-msc-gadget.sh`,
-`usb-mtp-gadget.sh`, `usb-acm-gadget.sh`, `usb-gadget-reconnect.sh`); `umtprd`
+`usb-mtp-gadget.sh`, `usb-acm-gadget.sh`, `usb-ncm-msc-gadget.sh`,
+`usb-ncm-mtp-acm-gadget.sh`); `umtprd`
 (MTP responder). Default composite auto-starts; see the gadget section below.
 
 **Audio** (alsa-utils, NAU8822): `aplay arecord amixer alsamixer alsactl
@@ -301,8 +302,9 @@ drives the network LEDs, as on the main OS.
 
 ### USB gadget (NCM + MTP + mass-storage)
 
-The gadget scripts (`usr/local/bin/usb-*.sh`), the two units used, the
-`10-flipusb.link` rename, and the `9*-*.rules` udev rules come from the
+The gadget scripts (`usr/local/bin/usb-*.sh`, plus `rk3576_cpu_serial.sh` for the
+serial and MAC addresses), the unit used, the `10-flipusb.link` rename, and the
+`90-flipusb-managed.rules` udev rule come from the
 **`flipper-usb-gadget` package** ([`package/flipper-usb-gadget`](package/flipper-usb-gadget)),
 git-fetched from the main OS's build-scripts repo at a pinned sha - not vendored
 here, so they stay the same files the main OS uses.
