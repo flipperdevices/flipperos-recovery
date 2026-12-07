@@ -51,7 +51,7 @@ flash is the device's Falcon path.
 │   ├── device_table.txt           # 0600 on the NetworkManager connection profiles
 │   ├── users.table
 │   └── rootfs-overlay/            # NetworkManager br0/AP/eth/usb, dnsmasq, umtprd.conf, banner, …
-└── buildroot/                     # submodule: Buildroot 2026.05.1 (pinned)
+└── buildroot/                     # submodule: Buildroot 2026.11 (pinned)
 ```
 
 ## Prerequisites
@@ -338,12 +338,13 @@ commit sha**, so headers and kernel come from one tree by construction and
 Buildroot downloads it once (both share `dl/linux/`). Bump the two
 `..._REPO_VERSION` lines in the defconfig together.
 
-`BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_7_0` sets the headers **series gate** that
-Buildroot uses to feature-gate packages. It reads "7.0.x **or later**" and is the
+`BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_7_3` sets the headers **series gate** that
+Buildroot uses to feature-gate packages. It reads "7.3.x **or later**" and is the
 only entry that selects `BR2_TOOLCHAIN_HEADERS_LATEST`, which is what keeps
 Buildroot's headers version check in *loose* mode - so it stays correct as the
-kernel moves through the 7.x series and must **not** be narrowed to match a
-specific one, which would force a strict `major.minor` match and fail the build.
+kernel moves on and must **not** be narrowed to match a specific series, which
+would force a strict `major.minor` match and fail the build. A Buildroot bump that
+adds a newer "or later" entry moves it to that one.
 
 ## Flashable SD test image
 
@@ -380,7 +381,7 @@ produce the same image.
 
 | Source | Pinned in | What it gives |
 |--------|-----------|---------------|
-| [buildroot](https://github.com/buildroot/buildroot) | the `buildroot` submodule gitlink (release **2026.05.1**) | the build system |
+| [buildroot](https://github.com/buildroot/buildroot) | the `buildroot` submodule gitlink (release **2026.11**) | the build system |
 | [flipper-linux-kernel](https://github.com/flipperdevices/flipper-linux-kernel) | `BR2_{LINUX_KERNEL,KERNEL_HEADERS}_CUSTOM_REPO_VERSION` in [`configs/flipperos_recovery_defconfig`](configs/flipperos_recovery_defconfig) | the kernel **and** the uapi headers |
 | [flipperone-linux-build-scripts](https://github.com/flipperdevices/flipperone-linux-build-scripts) | `FLIPPER_USB_GADGET_VERSION` in [`package/flipper-usb-gadget`](package/flipper-usb-gadget) | USB-gadget files + the kernel-config fragments |
 | [flipperos-btrfs-tools](https://github.com/flipperdevices/flipperos-btrfs-tools) | `FLIPPER_BTRFS_TOOLS_VERSION` in [`package/flipper-btrfs-tools`](package/flipper-btrfs-tools) | btrfs profile/snapshot tooling |

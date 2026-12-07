@@ -1,5 +1,5 @@
 [submodule "buildroot"]
 	path = buildroot
 	url = https://github.com/buildroot/buildroot.git
-	branch = 2026.05.1
+	branch = 2026.11
 	shallow = true

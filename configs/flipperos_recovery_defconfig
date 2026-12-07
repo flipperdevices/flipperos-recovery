@@ -22,14 +22,15 @@ BR2_OPTIMIZE_S=y
 # (both packages share dl/linux/). Bump the two REPO_VERSION lines together, then
 # re-run scripts/regen-defconfig.sh.
 #
-# The series gate tells Buildroot how to feature-gate packages. CUSTOM_7_0 reads
-# "7.0.x or later" and is the only entry that selects BR2_TOOLCHAIN_HEADERS_LATEST,
-# which is what keeps the headers version check in loose mode - any lower series
-# forces a strict major.minor match and fails. It stays correct as the kernel moves.
+# The series gate tells Buildroot how to feature-gate packages. Pick the newest
+# entry, the one that reads "x.y.x or later": only it selects
+# BR2_TOOLCHAIN_HEADERS_LATEST, which keeps the headers version check in loose
+# mode - any lower series forces a strict major.minor match and fails. It moves
+# with Buildroot, not with the kernel.
 BR2_KERNEL_HEADERS_CUSTOM_GIT=y
 BR2_KERNEL_HEADERS_CUSTOM_REPO_URL="https://github.com/flipperdevices/flipper-linux-kernel.git"
 BR2_KERNEL_HEADERS_CUSTOM_REPO_VERSION="24b600d451a5ab1e34627080f1ffee87113600a3"
-BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_7_0=y
+BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_7_3=y
 
 # Build the kernel Image + dtb natively from that same commit, using the committed
 # monolithic defconfig (regenerate with scripts/regen-defconfig.sh).
