@@ -210,6 +210,10 @@ BR2_PACKAGE_DTC=y
 BR2_PACKAGE_DTC_PROGRAMS=y
 BR2_PACKAGE_TINYCBOR=y
 BR2_PACKAGE_CJSON=y
+# gpioget: boot-profile reads the M.2 slot's straps to set it in the profile's
+# tree, as SPL does on a cold boot.
+BR2_PACKAGE_LIBGPIOD2=y
+BR2_PACKAGE_LIBGPIOD2_TOOLS=y
 
 # flipctl on the panel, without app hosting. Custom package in package/flipctl,
 # git-fetched at a pinned FLIPCTL_VERSION (overridable on the make command line).
