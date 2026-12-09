@@ -447,7 +447,7 @@
         {"name": "channel", "label": "Channel", "kind": "choice",
          "options": [["nightly", "Nightly"], ["release", "Release"]]}
       ],
-      "confirm": "The part is downloaded and written now. Keep the device powered until this finishes.",
+      "confirm": "Downloads the part and writes it over the one on the device. Keep the device on until it's done.",
       "exclusive": true,
       "script": "\"$RW_HOME/firmware.sh\" update \"$1\" \"$2\""
     },
