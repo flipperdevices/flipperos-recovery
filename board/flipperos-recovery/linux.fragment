@@ -53,6 +53,9 @@ CONFIG_HFS_FS=y
 # CONFIG_SQUASHFS is not set
 # CONFIG_UBIFS_FS is not set
 # CONFIG_UDF_FS is not set
+# No network block devices: recovery ships no nbd-client, and built in the
+# driver lists 16 empty nbd disks.
+# CONFIG_BLK_DEV_NBD is not set
 
 # --- Networking for SSH/DHCP recovery over Ethernet or USB gadget. Enable the
 #     appropriate USB device-controller + gadget (RNDIS/ECM) for your board. ---
