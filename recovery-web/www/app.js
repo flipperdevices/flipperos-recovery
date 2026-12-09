@@ -417,7 +417,7 @@ function renderUpdate() {
   };
   const loadMeta = () => api("data/metadata").then((m) => { meta = m; draw(); }).catch(() => draw());
 
-  check.addEventListener("click", async () => {
+  const runCheck = async () => {
     check.disabled = true;
     note.textContent = "Checking the " + channel.value + " channel. This reads each part back and takes a few seconds.";
     const inst = api(dataPath("installer", { channel: channel.value }))
@@ -434,7 +434,8 @@ function renderUpdate() {
       check.disabled = false;
       draw();
     }
-  });
+  };
+  check.addEventListener("click", runCheck);
   channel.addEventListener("change", () => { status = {}; installer = undefined; draw(); drawInstaller(); });
 
   page.replaceChildren(
@@ -459,7 +460,8 @@ function renderUpdate() {
   draw();
   drawInstaller();
   onShow.update = () => { loadMeta(); manual.load(); };
-  view.onDone = loadMeta;
+  // A finished job changed the device, so a shown check is stale.
+  view.onDone = () => { loadMeta(); if (Object.keys(status).length) runCheck(); };
 }
 
 // The part a file's published name says it is, as firmware.sh's named_part reads it.
