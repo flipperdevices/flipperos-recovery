@@ -268,13 +268,13 @@ mod tests {
     #[test]
     fn patterns() {
         let ok = |k, v| pattern(k, v) == Some(Ok(()));
-        assert!(ok("profile", "@Minimal"));
-        assert!(!ok("profile", "Minimal") && !ok("profile", "@") && !ok("profile", "@a/b") && !ok("profile", "@a b"));
-        assert!(ok("snapshot", "@snapshots/@Minimal_2026-12-08") && ok("snapshot", "@x"));
+        assert!(ok("profile", "@Basic"));
+        assert!(!ok("profile", "Basic") && !ok("profile", "@") && !ok("profile", "@a/b") && !ok("profile", "@a b"));
+        assert!(ok("snapshot", "@snapshots/@Basic_2026-12-08") && ok("snapshot", "@x"));
         assert!(!ok("snapshot", "@a/@b/@c") && !ok("snapshot", "a/@b") && !ok("snapshot", "@a/"));
         assert!(ok("boot", "0123456789abcdef0123456789abcdef") && !ok("boot", "0123456789ABCDEF0123456789abcdef"));
         assert!(ok("build", "1371") && !ok("build", "12345678") && !ok("build", "") && !ok("build", "1a"));
-        assert!(ok("entry", "flipperos-Minimal-7.4.0+3.conf") && ok("entry", "..conf"));
+        assert!(ok("entry", "flipperos-Basic-7.4.0+3.conf") && ok("entry", "..conf"));
         assert!(!ok("entry", ".conf") && !ok("entry", "a/b.conf") && !ok("entry", "x.cfg"));
         assert_eq!(pattern("text", "x"), None);
     }
