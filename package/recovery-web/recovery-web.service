@@ -1,0 +1,12 @@
+[Unit]
+Description=Recovery web page
+Documentation=http://localhost/api/docs
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/recovery-web
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

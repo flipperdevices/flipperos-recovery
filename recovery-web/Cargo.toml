@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Flipper FZCO
+
+# The recovery web page's server. No dependencies: Buildroot builds this package
+# from the tree it sits in, offline, and only fetched sources get their crates
+# vendored.
+[package]
+name = "recovery-web"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

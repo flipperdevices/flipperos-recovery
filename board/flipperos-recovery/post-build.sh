@@ -40,9 +40,9 @@ BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo unknown)
 #     earlier in target-finalize; overwrite it here). /etc/os-release is a
 #     symlink to this file. recovery-banner sources these (BUILD_GIT etc.). ---
 cat > "$TARGET/usr/lib/os-release" <<EOF
-NAME="FlipperOS Recovery"
+NAME="Flipper OS Recovery"
 ID=flipperos-recovery
-PRETTY_NAME="FlipperOS Recovery"
+PRETTY_NAME="Flipper OS Recovery"
 ANSI_COLOR="1;31"
 VERSION="$GIT_VERSION"
 VERSION_ID="$GIT_VERSION"

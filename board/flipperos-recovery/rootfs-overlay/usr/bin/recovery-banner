@@ -16,7 +16,7 @@ host=$(hostname 2>/dev/null || echo flipper-recovery)
 # --- identity box: shown both pre- and post-login ---
 cat <<EOF
 
-  ================= FlipperOS Recovery ===================================================
+  ================= Flipper OS Recovery ==================================================
     Board:    $board
     Serial:   $serial
     Version:  ${BUILD_GIT:-unknown}      Kernel: $(uname -r)

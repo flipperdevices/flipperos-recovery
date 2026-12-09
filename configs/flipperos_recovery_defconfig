@@ -88,6 +88,7 @@ BR2_PACKAGE_UTIL_LINUX_LIBMOUNT=y
 BR2_PACKAGE_UTIL_LINUX_LIBSMARTCOLS=y
 BR2_PACKAGE_UTIL_LINUX_LIBUUID=y
 BR2_PACKAGE_UTIL_LINUX_MOUNT=y
+BR2_PACKAGE_UTIL_LINUX_MOUNTPOINT=y
 BR2_PACKAGE_UTIL_LINUX_AGETTY=y
 BR2_PACKAGE_UTIL_LINUX_LOGIN=y
 BR2_PACKAGE_UTIL_LINUX_SULOGIN=y
@@ -221,6 +222,10 @@ BR2_PACKAGE_LIBGPIOD2_TOOLS=y
 # The unit and its recovery drop-in ship from the flipctl-slint repo.
 BR2_PACKAGE_FLIPCTL=y
 
+# The recovery web page and its API on port 80. Custom package in
+# package/recovery-web, built from recovery-web/ in this tree.
+BR2_PACKAGE_RECOVERY_WEB=y
+
 # --- USB gadget: the gadget engine, units, .link and udev rules come from the
 #     main OS's build-scripts repo as a versioned package (package/flipper-usb-gadget,
 #     git-fetched at FLIPPER_USB_GADGET_VERSION). They build an NCM+MSC+MTP composite
@@ -258,7 +263,7 @@ BR2_PACKAGE_CA_CERTIFICATES=y
 # kernel console= argument (uses agetty --keep-baud, so any baud works).
 # ---------------------------------------------------------------------------
 BR2_TARGET_GENERIC_HOSTNAME="flipper-recovery"
-BR2_TARGET_GENERIC_ISSUE="FlipperOS Recovery"
+BR2_TARGET_GENERIC_ISSUE="Flipper OS Recovery"
 BR2_TARGET_GENERIC_ROOT_PASSWD="flipperone"
 
 # ---------------------------------------------------------------------------

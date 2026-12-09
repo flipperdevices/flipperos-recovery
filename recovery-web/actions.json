@@ -1,0 +1,540 @@
+{
+  "prelude": [
+    "set -o pipefail",
+    "D=(); [ -n \"$RW_DEVICE\" ] && D=(-d \"$RW_DEVICE\")",
+    "CLEANUP=()",
+    "cleanup() { local i; for ((i=${#CLEANUP[@]}-1; i>=0; i--)); do eval \"${CLEANUP[i]}\"; done; }",
+    "trap cleanup EXIT",
+    "scratch() {",
+    "\tlocal d; d=$(mktemp -d /run/recovery-web.XXXXXX) || return 1",
+    "\tCLEANUP+=(\"rm -rf --one-file-system -- '$d'\")",
+    "\tprintf -v \"$1\" %s \"$d\"",
+    "}",
+    "os_top() {",
+    "\t[ -n \"$RW_FS\" ] || { echo 'No Flipper OS filesystem found.' >&2; return 1; }",
+    "\tOS_TOP=$(mktemp -d /run/recovery-web-os.XXXXXX) || return 1",
+    "\tCLEANUP+=(\"rmdir -- '$OS_TOP'\")",
+    "\tmount -o ro,subvolid=5 \"$RW_FS\" \"$OS_TOP\" || return 1",
+    "\tCLEANUP+=(\"umount -- '$OS_TOP'\")",
+    "\tOS_JOURNAL=$OS_TOP/@var-log/journal",
+    "}",
+    "# Mounts go where the USB file share (MTP) shows them, when there is one.",
+    "MOUNT_BASE=/mnt/mtp",
+    "mountpoint -q \"$MOUNT_BASE\" || MOUNT_BASE=/mnt/recovery",
+    "our_mounts() { findmnt -rn -o TARGET | awk -v b=\"$MOUNT_BASE/\" 'index($1, b) == 1'; }",
+    "os_boot() {",
+    "\tjournalctl -D \"$OS_JOURNAL\" --list-boots --no-pager | awk -v o=\"$1\" '$1 == o {print $2}'",
+    "}"
+  ],
+  "groups": [
+    {"id": "profiles", "title": "Profiles"},
+    {"id": "storage", "title": "Storage"},
+    {"id": "mount", "title": "Mount"},
+    {"id": "btrfs", "title": "BTRFS Tools"},
+    {"id": "logs", "title": "Logs"},
+    {"id": "network", "title": "Network"},
+    {"id": "bootloader", "title": "Bootloader", "custom": true},
+    {"id": "update", "title": "Update", "custom": true},
+    {"id": "system", "title": "System"}
+  ],
+  "choices": {
+    "profile": "list-profiles \"${D[@]}\" | awk '$1 ~ /^@/ {print $1}'",
+    "snapshot": "list-snapshots \"${D[@]}\" | awk '$1 ~ /^@/ {print $1}'",
+    "boot": [
+      "os_top >/dev/null || exit",
+      "journalctl -D \"$OS_JOURNAL\" --list-boots --no-pager | awk 'NR > 1 {",
+      "\tto = ($8 == $4 ? \"\" : $8 \" \") substr($9, 1, 5)",
+      "\tprintf \"%s\\t%s %s to %s%s\\n\", $2, $4, substr($5, 1, 5), to, ($1 == 0 ? \" (last)\" : \"\")",
+      "}' | tac"
+    ],
+    "volume": [
+      "if os_top >/dev/null 2>&1; then",
+      "\tprintf 'top\\tSystem filesystem, all profiles\\n'",
+      "\tbtrfs subvolume list \"$OS_TOP\" | awk '$NF !~ /\\// { printf \"subvol:%s\\t%s\\n\", $NF, $NF }' | sort -t \"$(printf '\\t')\" -k2",
+      "fi",
+      "lsblk -Jl -o PATH,FSTYPE,LABEL,SIZE | jq -r --arg skip \"$RW_FS\" '.blockdevices[]",
+      "\t| select(.fstype and .fstype != \"swap\" and (.fstype | endswith(\"_member\") | not) and .path != $skip)",
+      "\t| \"dev:\\(.path)\\t\\(.path | ltrimstr(\"/dev/\"))  \\(.fstype) \\(.size) \\(.label // \"\")\"'"
+    ],
+    "mount": "our_mounts",
+    "entry": [
+      "os_top >/dev/null || exit",
+      "for f in \"$OS_TOP\"/boot/loader/entries/*.conf; do [ -f \"$f\" ] && echo \"${f##*/}\"; done"
+    ]
+  },
+  "data": {
+    "metadata": {
+      "summary": "Metadata Record", "help": "The metadata partition: what the installer put on the device and the updates since.","script": "flipmeta \"${D[@]}\" get"},
+    "firmware": {
+      "summary": "Parts Against a Channel", "help": "Boot Menu, Recovery and MCU firmware, each checked against the channel's newest build.",
+      "params": [{"name": "channel", "label": "Channel", "kind": "choice",
+                  "options": [["nightly", "Nightly"], ["release", "Release"]]}],
+      "script": "\"$RW_HOME/firmware.sh\" check \"$1\""
+    },
+    "installer": {
+      "summary": "Installer on a Channel", "help": "The channel's newest Flipper OS installer: its build, revision, size and sha256.",
+      "params": [{"name": "channel", "label": "Channel", "kind": "choice",
+                  "options": [["nightly", "Nightly"], ["release", "Release"]]}],
+      "script": "\"$RW_HOME/installer.sh\" check \"$1\""
+    },
+    "boot-entries": {
+      "summary": "Boot Entries", "help": "Every entry in /boot/loader/entries, in boot order, checked against the filesystem.","script": "\"$RW_HOME/bootloader.sh\" check"},
+    "boot-entry": {
+      "summary": "Boot Entry Text", "help": "One boot entry's text.",
+      "params": [{"name": "entry", "label": "Entry", "kind": "entry"}],
+      "script": "\"$RW_HOME/bootloader.sh\" show \"$1\""
+    }
+  },
+  "actions": [
+    {
+      "id": "list-profiles", "group": "profiles", "title": "List Profiles",
+      "help": "Every bootable profile, which one is booted and what it was made from.",
+      "script": "list-profiles \"${D[@]}\""
+    },
+    {
+      "id": "list-snapshots", "group": "profiles", "title": "List Snapshots",
+      "help": "Restore points and the stock bases profiles are made from.",
+      "script": "list-snapshots \"${D[@]}\""
+    },
+    {
+      "id": "boot-order", "group": "profiles", "title": "Boot Order",
+      "help": "The order boot entries are tried in. The first line boots.",
+      "script": "set-boot-order \"${D[@]}\" --list"
+    },
+    {
+      "id": "check-profile", "group": "profiles", "title": "Check Profile",
+      "help": "How far a profile has drifted from its stock base, and every path that differs.",
+      "params": [{"name": "profile", "label": "Profile", "kind": "profile"}],
+      "script": "check-profile -v \"${D[@]}\" \"$1\" 2>&1"
+    },
+    {
+      "id": "test-boot", "group": "profiles", "title": "Test Boot",
+      "help": "Check that a profile would boot, without restarting.",
+      "params": [{"name": "profile", "label": "Profile", "kind": "profile"}],
+      "script": "boot-profile --dry-run \"${D[@]}\" \"$1\""
+    },
+    {
+      "id": "boot-profile", "group": "profiles", "title": "Boot Profile",
+      "help": "Restart into a profile now. The boot order is not changed.",
+      "params": [{"name": "profile", "label": "Profile", "kind": "profile"}],
+      "confirm": "The device restarts into the chosen profile and this page disconnects.",
+      "exclusive": true,
+      "script": "boot-profile \"${D[@]}\" \"$1\""
+    },
+    {
+      "id": "set-autoboot", "group": "profiles", "title": "Set Autoboot",
+      "help": "Boot this profile when nobody presses anything.",
+      "params": [{"name": "profile", "label": "Profile", "kind": "profile"}],
+      "confirm": "The chosen profile becomes the one that boots by default.",
+      "exclusive": true,
+      "script": "set-boot-order \"${D[@]}\" --autoboot \"$1\""
+    },
+    {
+      "id": "create-snapshot", "group": "profiles", "title": "Create Snapshot",
+      "help": "Save a read-only restore point of a profile.",
+      "params": [{"name": "profile", "label": "Profile", "kind": "profile"}],
+      "exclusive": true,
+      "script": "create-snapshot -y -p \"$1\" \"${D[@]}\" web"
+    },
+    {
+      "id": "restore-snapshot", "group": "profiles", "title": "Restore Snapshot",
+      "help": "Replace a profile with a snapshot. The replaced profile is kept as a leftover.",
+      "params": [
+        {"name": "snapshot", "label": "Snapshot", "kind": "snapshot"},
+        {"name": "profile", "label": "Profile", "kind": "profile"}
+      ],
+      "confirm": "The profile is replaced by the snapshot. The old one is kept with an _old_ suffix.",
+      "exclusive": true,
+      "script": "create-profile -y \"${D[@]}\" \"$1\" \"$2\""
+    },
+    {
+      "id": "delete-profile", "group": "profiles", "title": "Delete Profile",
+      "help": "Delete a profile and its boot entry.",
+      "params": [{"name": "profile", "label": "Profile", "kind": "profile"}],
+      "confirm": "The profile and everything in it is deleted. This cannot be undone.",
+      "exclusive": true,
+      "script": "delete-profile -y \"${D[@]}\" \"$1\""
+    },
+    {
+      "id": "disks", "group": "storage", "title": "Disks",
+      "help": "Disks and partitions: internal storage, SD card and USB drives.",
+      "script": "lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINTS"
+    },
+    {
+      "id": "space", "group": "storage", "title": "Space Usage",
+      "help": "How full the system filesystem is, and the space each profile takes.",
+      "script": "btrfs-show-space -q \"${D[@]}\""
+    },
+    {
+      "id": "scrub", "group": "storage", "title": "Verify Data",
+      "help": "Read every block and check its checksum. Writes nothing. Takes a few minutes.",
+      "exclusive": true,
+      "script": "btrfs-maintenance \"${D[@]}\" check"
+    },
+    {
+      "id": "fix-fs", "group": "storage", "title": "Fix Filesystem",
+      "help": "Check every block and rewrite damaged metadata from its second copy. File data has one copy, so damaged files are only reported. Takes a few minutes.",
+      "confirm": "Damaged blocks are rewritten from their good copies. Keep the device powered until this finishes.",
+      "exclusive": true,
+      "script": "btrfs-maintenance \"${D[@]}\" fix"
+    },
+    {
+      "id": "mounted", "group": "mount", "title": "Mounted",
+      "help": "Every filesystem mounted now, and where.",
+      "script": "findmnt --real -o TARGET,SOURCE,FSTYPE,OPTIONS"
+    },
+    {
+      "id": "mount", "group": "mount", "title": "Mount",
+      "help": "Mount a profile, the whole system filesystem, an SD card or a USB drive. In RecoveryOS it also shows in the USB file share (MTP).",
+      "params": [
+        {"name": "volume", "label": "What", "kind": "volume"},
+        {"name": "mode", "label": "Access", "kind": "choice",
+         "options": [["ro", "Read Only"], ["rw", "Read and Write"]]}
+      ],
+      "exclusive": true,
+      "script": [
+        "case $1 in",
+        "top) src=$RW_FS; opts=subvolid=5; name=system ;;",
+        "subvol:*) src=$RW_FS; opts=subvol=/${1#subvol:}; name=${1#subvol:} ;;",
+        "dev:*) src=${1#dev:}; opts=''; name=${src##*/} ;;",
+        "esac",
+        "dir=$MOUNT_BASE/$name",
+        "if mountpoint -q \"$dir\"; then echo \"Already mounted at $dir.\"; exit 1; fi",
+        "mkdir -p \"$dir\" || exit",
+        "if ! mount -o \"$2${opts:+,$opts}\" \"$src\" \"$dir\"; then rmdir \"$dir\"; exit 1; fi",
+        "echo \"Mounted at $dir\"",
+        "findmnt -o TARGET,SOURCE,FSTYPE,OPTIONS \"$dir\""
+      ]
+    },
+    {
+      "id": "unmount", "group": "mount", "title": "Unmount",
+      "help": "Unmount something mounted here.",
+      "params": [{"name": "mount", "label": "Mounted At", "kind": "mount"}],
+      "exclusive": true,
+      "script": "umount \"$1\" && rmdir \"$1\" && echo \"Unmounted $1\""
+    },
+    {
+      "id": "unmount-all", "group": "mount", "title": "Unmount All",
+      "help": "Unmount everything mounted here, for example before checking the filesystem offline.",
+      "exclusive": true,
+      "script": [
+        "n=0",
+        "while read -r dir; do",
+        "\tumount \"$dir\" && rmdir \"$dir\" && echo \"Unmounted $dir\" && n=$((n + 1))",
+        "done < <(our_mounts | sort -r)",
+        "[ \"$n\" -gt 0 ] || echo 'Nothing was mounted here.'"
+      ]
+    },
+    {
+      "id": "fs-usage", "group": "btrfs", "title": "Filesystem Usage",
+      "help": "How the system filesystem's space is allocated: data, metadata and what is left.",
+      "script": "os_top && btrfs filesystem usage \"$OS_TOP\""
+    },
+    {
+      "id": "device-stats", "group": "btrfs", "title": "Error Counters",
+      "help": "Read, write and checksum errors the filesystem has seen. All zeros is healthy.",
+      "script": "os_top && btrfs device stats \"$OS_TOP\""
+    },
+    {
+      "id": "space-full", "group": "btrfs", "title": "Profile Sizes",
+      "help": "The space each profile and snapshot takes, unique and shared. Slower than Space Usage.",
+      "script": "btrfs-show-space \"${D[@]}\""
+    },
+    {
+      "id": "compsize", "group": "btrfs", "title": "Compression",
+      "help": "How well a profile compresses on disk.",
+      "params": [{"name": "profile", "label": "Profile", "kind": "profile"}],
+      "script": "os_top && compsize -x \"$OS_TOP/$1\""
+    },
+    {
+      "id": "offline-check", "group": "btrfs", "title": "Offline Check",
+      "help": "The thorough read-only check of the whole filesystem. Needs it unmounted, so it works in RecoveryOS only.",
+      "exclusive": true,
+      "script": "btrfs check --readonly --progress \"$RW_FS\""
+    },
+    {
+      "id": "dedup", "group": "btrfs", "title": "Deduplicate",
+      "help": "Find identical file data across profiles and store it once. Takes a while.",
+      "exclusive": true,
+      "script": "btrfs-maintenance \"${D[@]}\" dedup"
+    },
+    {
+      "id": "balance", "group": "btrfs", "title": "Balance",
+      "help": "Reclaim half-empty allocation chunks, when the disk reports full but is not.",
+      "exclusive": true,
+      "script": "btrfs-maintenance \"${D[@]}\" balance"
+    },
+    {
+      "id": "rename-profile", "group": "btrfs", "title": "Rename Profile",
+      "help": "Rename a profile and reissue its boot entry. Not the booted one.",
+      "params": [
+        {"name": "profile", "label": "Profile", "kind": "profile"},
+        {"name": "name", "label": "New Name", "kind": "name", "placeholder": "@Name"}
+      ],
+      "confirm": "The profile is renamed and its boot entry reissued.",
+      "exclusive": true,
+      "script": "rename-profile \"${D[@]}\" \"$1\" \"$2\""
+    },
+    {
+      "id": "delete-snapshot", "group": "btrfs", "title": "Delete Snapshot",
+      "help": "Delete a restore point or a stock base.",
+      "params": [{"name": "snapshot", "label": "Snapshot", "kind": "snapshot"}],
+      "confirm": "The snapshot is deleted. This cannot be undone.",
+      "exclusive": true,
+      "script": "delete-snapshot -y \"${D[@]}\" \"$1\""
+    },
+    {
+      "id": "send-snapshot", "group": "btrfs", "title": "Download Snapshot",
+      "help": "Save a snapshot as a file, to keep it off the device or receive it on another.",
+      "params": [{"name": "snapshot", "label": "Snapshot", "kind": "snapshot"}],
+      "download": "snapshot_pack.zst",
+      "script": "send-snapshot \"${D[@]}\" \"$1\" -"
+    },
+    {
+      "id": "migrate-preview", "group": "btrfs", "title": "Migrate Profile",
+      "help": "Show what carrying one profile's changes onto another would do. Changes nothing.",
+      "params": [
+        {"name": "from", "label": "From", "kind": "profile"},
+        {"name": "to", "label": "To", "kind": "profile"}
+      ],
+      "script": "migrate-profile \"${D[@]}\" \"$1\" \"$2\""
+    },
+    {
+      "id": "migrate-apply", "group": "btrfs", "title": "Apply Migration",
+      "help": "Carry one profile's changes onto another. The target is snapshotted first; conflicts are left as side files.",
+      "params": [
+        {"name": "from", "label": "From", "kind": "profile"},
+        {"name": "to", "label": "To", "kind": "profile"}
+      ],
+      "confirm": "The target profile is changed. A snapshot of it is taken first.",
+      "exclusive": true,
+      "script": "migrate-profile -a -y \"${D[@]}\" \"$1\" \"$2\""
+    },
+    {
+      "id": "update-list", "group": "btrfs", "title": "Profile Updates",
+      "help": "The builds a profile could update to, and the version kept by its last update.",
+      "params": [{"name": "profile", "label": "Profile", "kind": "profile"}],
+      "script": "update-profile --list \"${D[@]}\" \"$1\""
+    },
+    {
+      "id": "update-profile", "group": "btrfs", "title": "Update Profile",
+      "help": "Update a profile to a rootfs build, carrying its config changes.",
+      "params": [
+        {"name": "profile", "label": "Profile", "kind": "profile"},
+        {"name": "build", "label": "Build", "kind": "build", "placeholder": "1521"}
+      ],
+      "confirm": "The profile is updated. The current version is kept for a rollback.",
+      "exclusive": true,
+      "script": "update-profile \"${D[@]}\" \"$2\" \"$1\""
+    },
+    {
+      "id": "update-rollback", "group": "btrfs", "title": "Roll Back Update",
+      "help": "Put back the version kept by a profile's last update.",
+      "params": [{"name": "profile", "label": "Profile", "kind": "profile"}],
+      "confirm": "The profile goes back to the version before its last update.",
+      "exclusive": true,
+      "script": "update-profile --rollback \"${D[@]}\" \"$1\""
+    },
+    {
+      "id": "dtbo-list", "group": "btrfs", "title": "Device Tree Overlays",
+      "help": "The overlays a profile applies at boot.",
+      "params": [{"name": "profile", "label": "Profile", "kind": "profile"}],
+      "script": "add-dtbo \"${D[@]}\" -p \"$1\" --list"
+    },
+    {
+      "id": "dtbo-clear", "group": "btrfs", "title": "Clear Overlays",
+      "help": "Remove every user overlay from a profile, for when one stops it booting.",
+      "params": [{"name": "profile", "label": "Profile", "kind": "profile"}],
+      "confirm": "All user device tree overlays of the profile are removed.",
+      "exclusive": true,
+      "script": "add-dtbo \"${D[@]}\" -p \"$1\" --clear"
+    },
+    {
+      "id": "create-swap", "group": "btrfs", "title": "Create Swap",
+      "help": "Create the swapfile every profile shares. Nothing happens when it exists.",
+      "exclusive": true,
+      "script": "create-swap \"${D[@]}\""
+    },
+    {
+      "id": "os-boots", "group": "logs", "title": "System Boots",
+      "help": "The boots recorded in the system journal, newest last.",
+      "script": "os_top && journalctl -D \"$OS_JOURNAL\" --list-boots --no-pager"
+    },
+    {
+      "id": "os-journal", "group": "logs", "title": "System Journal",
+      "help": "The journal of an earlier boot of the system, read from storage.",
+      "params": [
+        {"name": "boot", "label": "Boot", "kind": "boot"},
+        {"name": "priority", "label": "Show", "kind": "choice",
+         "options": [["3", "Errors"], ["4", "Warnings"], ["7", "Everything"]]}
+      ],
+      "script": "os_top && journalctl -D \"$OS_JOURNAL\" -b \"$1\" -p \"$2\" -o short-precise -n 5000 --no-pager"
+    },
+    {
+      "id": "crash-logs", "group": "logs", "title": "Crash Logs",
+      "help": "Kernel crash records kept across a reset (pstore).",
+      "script": [
+        "mountpoint -q /sys/fs/pstore || mount -t pstore pstore /sys/fs/pstore 2>/dev/null",
+        "n=0",
+        "for f in /sys/fs/pstore/* ; do [ -f \"$f\" ] || continue; n=$((n+1)); echo \"== $f\"; cat \"$f\"; done",
+        "if os_top; then",
+        "\tfor f in \"$OS_TOP\"/@*/var/lib/systemd/pstore/*/* ; do",
+        "\t\t[ -f \"$f\" ] || continue; n=$((n+1)); echo \"== ${f#\"$OS_TOP\"/}\"; cat \"$f\"",
+        "\tdone",
+        "fi",
+        "[ \"$n\" -gt 0 ] || echo 'No crash logs found.'"
+      ]
+    },
+    {
+      "id": "this-journal", "group": "logs", "title": "RecoveryOS Journal",
+      "help": "The journal of RecoveryOS, the system this page runs on.",
+      "script": "journalctl -b -0 -o short-precise -n 3000 --no-pager"
+    },
+    {
+      "id": "dmesg", "group": "logs", "title": "Kernel Log",
+      "help": "Kernel messages since this boot.",
+      "script": "dmesg"
+    },
+    {
+      "id": "support-bundle", "group": "logs", "title": "Support Bundle",
+      "help": "One archive with logs from the last boots, the device's state and crash records, to attach to a bug report. Network names, addresses and passwords are masked.",
+      "download": "flipper-support.tar.zst",
+      "params": [
+        {"name": "what", "label": "What Went Wrong", "kind": "note", "optional": true},
+        {"name": "when", "label": "When It Happened", "kind": "text", "optional": true},
+        {"name": "before", "label": "What You Did Before", "kind": "note", "optional": true}
+      ],
+      "script": "\"$RW_HOME/support-bundle.sh\" \"$1\" \"$2\" \"$3\""
+    },
+    {
+      "id": "net-status", "group": "network", "title": "Network Status",
+      "help": "Interfaces, their connections and addresses.",
+      "script": "nmcli -f DEVICE,TYPE,STATE,CONNECTION device; echo; ip -br addr"
+    },
+    {
+      "id": "wifi-scan", "group": "network", "title": "Wi-Fi Networks",
+      "help": "Scan for Wi-Fi networks in range.",
+      "script": "nmcli -f IN-USE,SSID,SIGNAL,SECURITY,CHAN device wifi list --rescan yes"
+    },
+    {
+      "id": "wifi-join", "group": "network", "title": "Join Wi-Fi",
+      "help": "Connect to a Wi-Fi network, for downloads and updates.",
+      "params": [
+        {"name": "ssid", "label": "Network", "kind": "text"},
+        {"name": "password", "label": "Password", "kind": "secret", "optional": true}
+      ],
+      "exclusive": true,
+      "script": "if [ -n \"$2\" ]; then nmcli device wifi connect \"$1\" password \"$2\"; else nmcli device wifi connect \"$1\"; fi"
+    },
+    {
+      "id": "ap-on", "group": "network", "title": "Start Access Point",
+      "help": "Share a FlipperOne-Recovery Wi-Fi network to reach this page without a cable.",
+      "exclusive": true,
+      "script": "nmcli connection up br0-wifi-ap"
+    },
+    {
+      "id": "ap-off", "group": "network", "title": "Stop Access Point",
+      "help": "Stop sharing the recovery Wi-Fi network.",
+      "exclusive": true,
+      "script": "nmcli connection down br0-wifi-ap"
+    },
+    {
+      "id": "firmware-update", "group": "update", "title": "Update",
+      "help": "Write the channel's newest build of a part.",
+      "params": [
+        {"name": "part", "label": "Part", "kind": "choice",
+         "options": [["boot-menu", "Boot Menu"], ["recovery", "Recovery"], ["mcu-firmware", "MCU Firmware"]]},
+        {"name": "channel", "label": "Channel", "kind": "choice",
+         "options": [["nightly", "Nightly"], ["release", "Release"]]}
+      ],
+      "confirm": "The part is downloaded and written now. Keep the device powered until this finishes.",
+      "exclusive": true,
+      "script": "\"$RW_HOME/firmware.sh\" update \"$1\" \"$2\""
+    },
+    {
+      "id": "installer-run", "group": "update", "title": "Reinstall Flipper OS",
+      "help": "Download the channel's newest installer and restart into it.",
+      "params": [{"name": "channel", "label": "Channel", "kind": "choice",
+                  "options": [["nightly", "Nightly"], ["release", "Release"]]}],
+      "confirm": "The installer is downloaded and the device restarts into it. This page disconnects.",
+      "exclusive": true,
+      "script": "\"$RW_HOME/installer.sh\" run \"$1\""
+    },
+    {
+      "id": "manual-update", "group": "update", "title": "Write File",
+      "help": "Write a dropped Boot Menu, Recovery or MCU file, or restart into a dropped installer.",
+      "params": [
+        {"name": "part", "label": "Part", "kind": "choice",
+         "options": [["boot-menu", "Boot Menu"], ["recovery", "Recovery"], ["mcu-firmware", "MCU Firmware"],
+                     ["installer", "Installer"]]},
+        {"name": "file", "label": "File", "kind": "upload"}
+      ],
+      "confirm": "The file is written now, or for the installer, the device restarts into it. Keep the device powered until this finishes.",
+      "exclusive": true,
+      "script": "\"$RW_HOME/firmware.sh\" flash \"$1\" \"$2\""
+    },
+    {
+      "id": "entry-save", "group": "bootloader", "title": "Save Entry",
+      "help": "Replace a boot entry's text.",
+      "params": [
+        {"name": "entry", "label": "Entry", "kind": "entry"},
+        {"name": "text", "label": "Text", "kind": "conf"}
+      ],
+      "confirm": "The entry is written to /boot now and used from the next boot.",
+      "exclusive": true,
+      "script": "\"$RW_HOME/bootloader.sh\" save \"$1\" \"$2\""
+    },
+    {
+      "id": "entry-delete", "group": "bootloader", "title": "Delete Entry",
+      "help": "Remove a boot entry. Its profile stays.",
+      "params": [{"name": "entry", "label": "Entry", "kind": "entry"}],
+      "confirm": "The entry is removed from /boot. Rebuild its profile to bring it back.",
+      "exclusive": true,
+      "script": "\"$RW_HOME/bootloader.sh\" delete \"$1\""
+    },
+    {
+      "id": "entry-kernel", "group": "bootloader", "title": "Boot This Kernel",
+      "help": "Make this the kernel its profile boots, on trial again.",
+      "params": [{"name": "entry", "label": "Entry", "kind": "entry"}],
+      "confirm": "This entry becomes its profile's kernel from the next boot.",
+      "exclusive": true,
+      "script": "id=${1%.conf}; set-boot-order \"${D[@]}\" --kernel \"${id%%+*}\""
+    },
+    {
+      "id": "entry-rebuild", "group": "bootloader", "title": "Rebuild Entry",
+      "help": "Write a profile's boot entry again from the kernel inside it.",
+      "params": [{"name": "profile", "label": "Profile", "kind": "profile"}],
+      "confirm": "The profile's boot entry is written again from its own kernel. Edits to it are lost.",
+      "exclusive": true,
+      "script": "\"$RW_HOME/bootloader.sh\" rebuild \"$1\""
+    },
+    {
+      "id": "entries-rebuild", "group": "bootloader", "title": "Rebuild All",
+      "help": "Write every profile's boot entry again from the kernel inside it.",
+      "confirm": "Every profile's boot entry is written again from its own kernel. Edits to them are lost.",
+      "exclusive": true,
+      "script": "\"$RW_HOME/bootloader.sh\" rebuild-all"
+    },
+    {
+      "id": "entries-clean", "group": "bootloader", "title": "Remove Broken",
+      "help": "Remove entries whose profile or kernel is gone.",
+      "confirm": "Entries that can never boot are removed from /boot.",
+      "exclusive": true,
+      "script": "\"$RW_HOME/bootloader.sh\" clean"
+    },
+    {
+      "id": "reboot", "group": "system", "title": "Reboot",
+      "help": "Restart the device the usual way, through the boot menu.",
+      "confirm": "The device restarts and this page disconnects.",
+      "exclusive": true,
+      "script": "systemctl reboot"
+    },
+    {
+      "id": "poweroff", "group": "system", "title": "Power Off",
+      "help": "Turn the device off.",
+      "confirm": "The device turns off and this page disconnects.",
+      "exclusive": true,
+      "script": "systemctl poweroff"
+    }
+  ]
+}

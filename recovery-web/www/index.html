@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flipper OS Recovery</title>
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="vendor/xterm.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<section id="login" class="login" hidden>
+  <form class="login-card" id="login-form">
+    <img class="login-art" src="logo.svg" alt="">
+    <div class="login-fields">
+      <div class="brand"><span>Flipper OS <b>Recovery</b></span></div>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" autofocus>
+      <p class="error" id="login-error"></p>
+      <button class="primary" type="submit">Log In</button>
+    </div>
+  </form>
+</section>
+
+<div id="app" class="app" hidden>
+  <header class="top">
+    <div class="brand"><img src="logo.svg" alt=""><span>Flipper OS<br><b>Recovery</b></span></div>
+    <div class="device" id="device"></div>
+    <div class="search">
+      <input id="search" type="search" placeholder="Search tools" autocomplete="off" spellcheck="false">
+      <div class="results" id="search-results" hidden></div>
+    </div>
+    <button class="ghost" id="logout">Log Out</button>
+  </header>
+
+  <nav class="side" id="nav">
+    <a href="#overview">Overview</a>
+    <a href="#profiles">Profiles</a>
+    <a href="#storage">Storage</a>
+    <a href="#mount">Mount</a>
+    <a href="#btrfs">BTRFS Tools</a>
+    <a href="#logs">Logs</a>
+    <a href="#network">Network</a>
+    <a href="#bootloader">Bootloader</a>
+    <a href="#update">Update</a>
+    <a href="#system">System</a>
+    <a href="#console">Console</a>
+    <a href="#screen">Screen</a>
+    <a href="#activity">Activity <span class="badge" id="running" hidden></span></a>
+    <a href="#about">About</a>
+    <a class="external" href="https://docs.flipper.net/one" target="_blank" rel="noopener">Flipper One Docs</a>
+  </nav>
+
+  <main id="main">
+    <section class="page" data-page="overview">
+      <h1>Overview</h1>
+      <div class="tiles" id="tiles"></div>
+      <h2>Quick Actions</h2>
+      <div class="quick" id="quick"></div>
+    </section>
+
+    <section class="page" data-page="console">
+      <div class="page-head">
+        <h1>Console</h1>
+        <span class="state" id="console-state"></span>
+        <div class="spacer"></div>
+        <button class="ghost" id="console-new">New Console</button>
+        <button class="ghost" id="console-close">Close Console</button>
+      </div>
+      <div class="term" id="term"></div>
+    </section>
+
+    <section class="page" data-page="screen">
+      <div class="page-head">
+        <h1>Screen</h1>
+        <div class="spacer"></div>
+        <a class="button ghost" id="screen-open" target="_blank" rel="noopener">Open in New Tab</a>
+      </div>
+      <p class="hint">The device screen, live. Click the buttons to press them.</p>
+      <iframe class="screen" id="screen" title="Device screen"></iframe>
+    </section>
+
+    <section class="page" data-page="activity">
+      <h1>Activity</h1>
+      <table class="jobs">
+        <thead><tr><th>Started</th><th>Action</th><th>Arguments</th><th>State</th></tr></thead>
+        <tbody id="jobs"></tbody>
+      </table>
+      <div class="output-slot"></div>
+    </section>
+    <section class="page" data-page="about">
+      <div class="about-head">
+        <h1>Flipper OS Recovery</h1>
+        <p class="hint">Repairs, updates and reinstalls Flipper OS on Flipper One when its profiles cannot.</p>
+      </div>
+      <div class="versions" id="about-info"></div>
+      <h2>Documentation</h2>
+      <ul class="links">
+        <li><a href="https://docs.flipper.net/one" target="_blank" rel="noopener">Flipper One Docs</a>
+          <span class="muted">The developer portal: hardware, software and how the project works.</span></li>
+        <li><a href="https://docs.flipper.net/one/hardware/about" target="_blank" rel="noopener">Hardware</a>
+          <span class="muted">The board, its parts and its connectors.</span></li>
+        <li><a href="https://docs.flipper.net/one/how-to-join" target="_blank" rel="noopener">How to Join</a>
+          <span class="muted">Taking part in the development.</span></li>
+        <li><a href="https://github.com/flipperdevices/flipperone-docs" target="_blank" rel="noopener">Docs Source</a>
+          <span class="muted">The docs on GitHub, open to pull requests.</span></li>
+        <li><a href="/api/docs" target="_blank" rel="noopener">API Reference</a>
+          <span class="muted">Everything this page does, as an HTTP API for scripts and other tools.</span></li>
+      </ul>
+      <h2>Source</h2>
+      <ul class="links">
+        <li><a href="https://github.com/flipperdevices/flipperos-recovery" target="_blank" rel="noopener">flipperos-recovery</a>
+          <span class="muted">This recovery system.</span></li>
+        <li><a href="https://github.com/flipperdevices/flipperone-linux-build-scripts" target="_blank" rel="noopener">flipperone-linux-build-scripts</a>
+          <span class="muted">How Flipper OS is built.</span></li>
+      </ul>
+      <h2>Community</h2>
+      <ul class="links">
+        <li><a href="https://discord.com/invite/flipper" target="_blank" rel="noopener">Discord</a></li>
+        <li><a href="https://x.com/Flipper_RND" target="_blank" rel="noopener">Flipper R&amp;D on X</a></li>
+      </ul>
+      <p class="hint">The web console uses xterm.js, MIT License. Copyright 2026 Flipper FZCO.</p>
+    </section>
+  </main>
+</div>
+
+<dialog id="confirm">
+  <form method="dialog">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-text"></p>
+    <div class="row">
+      <button value="cancel" class="ghost">Cancel</button>
+      <button value="ok" class="danger" id="confirm-ok"></button>
+    </div>
+  </form>
+</dialog>
+
+<script src="vendor/xterm.js"></script>
+<script src="vendor/addon-fit.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

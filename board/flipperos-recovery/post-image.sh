@@ -57,8 +57,8 @@ cp "$IMAGE"  "$BOOT/boot/vmlinuz"
 cp "$DTB"    "$BOOT/boot/dtbs/rockchip/$DTB_NAME"
 cp "$INITRD" "$BOOT/boot/rootfs.cpio.zst"
 cat > "$BOOT/boot/loader/entries/recovery.conf" <<EOF
-# Boot Loader Specification type#1 entry (FlipperOS Recovery)
-title         FlipperOS Recovery
+# Boot Loader Specification type#1 entry (Flipper OS Recovery)
+title         Flipper OS Recovery
 version       ${KVER}-recovery
 sort-key      recovery
 options       ${CMDLINE}

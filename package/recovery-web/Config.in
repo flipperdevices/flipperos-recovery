@@ -1,0 +1,18 @@
+config BR2_PACKAGE_RECOVERY_WEB
+	bool "recovery-web"
+	depends on BR2_PACKAGE_HOST_RUSTC_TARGET_ARCH_SUPPORTS # rust
+	depends on BR2_TOOLCHAIN_HAS_THREADS # rust std
+	depends on BR2_USE_MMU
+	depends on BR2_INIT_SYSTEMD # runs from recovery-web.service
+	select BR2_PACKAGE_HOST_RUSTC
+	select BR2_PACKAGE_LIBXCRYPT if BR2_TOOLCHAIN_USES_GLIBC # crypt(3)
+	select BR2_PACKAGE_BASH # the tools' scripts
+	help
+	  The recovery web page on port 80, and the API it and other
+	  clients use, described at /api/openapi.json. Logs in with
+	  root's password.
+
+comment "recovery-web needs systemd and a toolchain w/ threads and Rust support"
+	depends on !BR2_PACKAGE_HOST_RUSTC_TARGET_ARCH_SUPPORTS || \
+		!BR2_TOOLCHAIN_HAS_THREADS || !BR2_INIT_SYSTEMD
+	depends on BR2_USE_MMU
