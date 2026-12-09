@@ -13,8 +13,13 @@
 #   state/network.txt               interfaces, addresses, routes, DNS, connections
 #   state/profiles.txt              profiles, boot order, versions, snapshots
 #   logs/<boot-id>/journal.jsonl    the system's last 6 boots, and this one
+#   logs/<boot-id>/journal.log      the same as journalctl shows it
+#   logs/<boot-id>/journal-warnings.log   warnings and worse
 #   logs/<this boot-id>/dmesg.txt
 #   crashes/                        pstore records and crash reports
+#   var-log/                        the system's /var/log, written in those boots
+#   home/<user>/                    the users' app and session logs, the same
+#   MANIFEST.txt                    every file, where it came from, what was left out
 #
 # Every file passes through mask.awk: network names, addresses and secrets do
 # not leave the device. RW_FS names the FlipperOS btrfs, RW_DEVICE the -d the
@@ -23,6 +28,8 @@ set -u -o pipefail
 
 HERE=${0%/*}
 BOOTS=6
+# The most one log file may bring: past it, its end, nearest the fault.
+CAP=$((32 * 1024 * 1024))
 # journald message IDs: a unit failed, a process dumped core.
 UNIT_FAILED=d9b373ed55a64feb8242e02dbe79a49c
 COREDUMP=fc2e22bc6ee647b6b90729ab34a250b1
@@ -79,6 +86,40 @@ run() {
 	shift
 	timeout 120 "$@" 2>&1
 	printf '\n'
+}
+
+# What came from where, for MANIFEST.txt: status, size, name, source, why.
+MANIFEST=()
+note() { MANIFEST+=("$(printf '%-4s %10s  %s  <- %s' "$1" "$2" "$3" "$4")${5:+  ($5)}"); }
+
+# A file the bundle wrote itself, noted with the command behind it.
+noted() {
+	local size
+	size=$(stat -c %s -- "$B/$1" 2>/dev/null) || size=0
+	if [ "$size" -gt 0 ]; then note ok "$size" "$1" "$2"; else note none 0 "$1" "$2" "empty"; fi
+}
+
+# take FILE NAME: a log from the system's disk into the bundle as NAME. Binary
+# and compressed files stay behind, since the masking cannot read them.
+take() {
+	local src=$1 name=$2 from=${1#"$TOP"/} size
+	size=$(stat -c %s -- "$src" 2>/dev/null) || { note FAIL 0 "$name" "$from" "cannot read"; return; }
+	case $src in
+	*.gz | *.xz | *.zst | *.bz2 | *.lz4)
+		note skip "$size" "$name" "$from" "compressed, masking cannot read it"
+		return ;;
+	esac
+	if [ "$(head -c 8192 -- "$src" | tr -dc '\000' | wc -c)" -gt 0 ]; then
+		note skip "$size" "$name" "$from" "binary, masking cannot read it"
+		return
+	fi
+	mkdir -p -- "$B/${name%/*}"
+	if [ "$size" -gt "$CAP" ]; then
+		tail -c "$CAP" -- "$src" >"$B/$name.tail" &&
+			note ok "$CAP" "$name.tail" "$from" "$size bytes, the last $CAP kept"
+	else
+		cp -- "$src" "$B/$name" && note ok "$size" "$name" "$from"
+	fi
 }
 
 # A date from microseconds since the epoch.
@@ -178,6 +219,8 @@ mcu=$(
 	# shellcheck source=firmware.sh
 	. "$HERE/firmware.sh" && set +e && mcu_build
 )
+# The usual reason the MCU does not answer.
+: "${mcu:=no answer; the MCU answers on USB instead while a computer holds its console open}"
 
 # The system's boots, newest first: id, first and last entry.
 sys_boots=()
@@ -200,12 +243,58 @@ for b in "${sys_boots[@]}"; do
 	[ "$id" = "$this_id" ] && continue
 	mkdir -p "$B/logs/$id"
 	sysj -b "$id" -o json >"$B/logs/$id/journal.jsonl"
+	sysj -b "$id" -o short-precise >"$B/logs/$id/journal.log"
+	sysj -b "$id" -o short-precise -p warning >"$B/logs/$id/journal-warnings.log"
+	noted "logs/$id/journal.jsonl" "journalctl -b $id -o json"
+	noted "logs/$id/journal.log" "journalctl -b $id -o short-precise"
+	noted "logs/$id/journal-warnings.log" "journalctl -b $id -o short-precise -p warning"
 	IFS=$'\t' read -r prof kern root < <(boot_facts "$id")
 	boot_lines+=("$id  system  @${prof#@}  $(usec_date "$first") to $(usec_date "$last") ($(duration $(((last - first) / 1000000))))  kernel $kern  root $(media "$root")")
 done
 mkdir -p "$B/logs/$this_id"
 journalctl -b 0 -o json --no-pager >"$B/logs/$this_id/journal.jsonl" 2>/dev/null
+journalctl -b 0 -o short-precise --no-pager >"$B/logs/$this_id/journal.log" 2>/dev/null
+journalctl -b 0 -o short-precise -p warning --no-pager >"$B/logs/$this_id/journal-warnings.log" 2>/dev/null
 dmesg >"$B/logs/$this_id/dmesg.txt" 2>&1
+noted "logs/$this_id/journal.jsonl" "journalctl -b 0 -o json ($this_kind)"
+noted "logs/$this_id/journal.log" "journalctl -b 0 -o short-precise ($this_kind)"
+noted "logs/$this_id/journal-warnings.log" "journalctl -b 0 -o short-precise -p warning ($this_kind)"
+noted "logs/$this_id/dmesg.txt" "dmesg ($this_kind)"
+
+# The files the system logged to outside the journal, from the start of the oldest
+# boot above: /var/log, and the app and session logs in each user's home.
+since=
+for b in "${sys_boots[@]}"; do
+	read -r id first _ <<<"$b"
+	[ "$id" = "$this_id" ] || since=$((first / 1000000))
+done
+if [ -z "$TOP" ] || [ -z "$since" ]; then
+	note none 0 "var-log/, home/" "the system's disk" "no system boots found"
+else
+	n=${#MANIFEST[@]}
+	if [ -d "$TOP/@var-log" ]; then
+		while IFS= read -r -d '' f; do
+			take "$f" "var-log/${f#"$TOP/@var-log/"}"
+		done < <(find "$TOP/@var-log" -xdev -path "$TOP/@var-log/journal" -prune -o -type f -newermt "@$since" -print0 | sort -z)
+	fi
+	[ ${#MANIFEST[@]} -gt "$n" ] || note none 0 "var-log/" "@var-log" "nothing written in these boots"
+	for h in "$TOP"/@home/*/; do
+		h=${h%/}
+		[ -d "$h" ] || continue
+		n=${#MANIFEST[@]}
+		while IFS= read -r -d '' f; do
+			take "$f" "home/${f#"$TOP/@home/"}"
+		done < <(
+			for d in .local/share/flipctl .cache/flipctl .local/state; do
+				[ -d "$h/$d" ] && find "$h/$d" -xdev -type f -iname '*log*' -newermt "@$since" -print0
+			done
+			for f in .xsession-errors .local/share/sddm/wayland-session.log .local/share/sddm/xorg-session.log; do
+				[ -f "$h/$f" ] && find "$h/$f" -newermt "@$since" -print0
+			done | sort -z
+		)
+		[ ${#MANIFEST[@]} -gt "$n" ] || note none 0 "home/${h##*/}/" "@home/${h##*/}" "no logs written in these boots"
+	done
+fi
 
 # --- crashes ---
 
@@ -249,7 +338,7 @@ fi
 	run "Uptime and load" uptime
 	run "Memory" free -h
 	run "Metadata partition (flipmeta)" sh -c 'flipmeta "$@" get | jq .' flipmeta "${DEV[@]}"
-	printf '== MCU firmware running\n%s\n\n' "${mcu:-could not ask the MCU}"
+	printf '== MCU firmware running\n%s\n\n' "$mcu"
 	echo "== Power supplies"
 	for p in /sys/class/power_supply/*; do
 		[ -r "$p/uevent" ] && { echo "-- ${p##*/}"; cat "$p/uevent"; }
@@ -353,7 +442,7 @@ versions() {
 }
 
 {
-	echo "FlipperOS support bundle"
+	echo "Flipper OS support bundle"
 	echo
 	echo "Collected:  $now"
 	echo "Device:     ${model:-?}, serial ${serial:-?}"
@@ -369,7 +458,7 @@ versions() {
 		echo "System:     no journal found${FS:+ on $FS}"
 	fi
 	echo "Installed:  $(versions)"
-	echo "MCU runs:   ${mcu:-could not ask the MCU}"
+	echo "MCU runs:   $mcu"
 	echo
 	echo "Reported by the user:"
 	echo "  What went wrong:      ${WHAT:-(not given)}" | sed '2,$s/^/                        /'
@@ -407,6 +496,24 @@ versions() {
 	echo "  $this_id  $this_kind (this boot; dmesg.txt too)"
 	for l in "${boot_lines[@]}"; do echo "  $l"; done
 } >"$B/summary.txt"
+
+# --- manifest ---
+
+for f in summary.txt state/system.txt state/services.txt state/storage.txt state/network.txt state/profiles.txt; do
+	noted "$f" "the commands under each == heading"
+done
+[ -d "$B/crashes/pstore" ] && note ok "$(du -sb "$B/crashes/pstore" | cut -f1)" "crashes/pstore/" "/sys/fs/pstore ($this_kind)"
+[ -d "$B/crashes/saved-pstore" ] && note ok "$(du -sb "$B/crashes/saved-pstore" | cut -f1)" "crashes/saved-pstore/" "@*/var/lib/systemd/pstore"
+noted crashes/coredumps.txt "journalctl MESSAGE_ID=$COREDUMP, and the core files in @*/var/lib/systemd/coredump"
+{
+	echo "Flipper OS support bundle: what each file is and where it came from."
+	echo "Sizes are before masking. skip: left on the device, with why; none: nothing to take."
+	if [ -n "$since" ]; then
+		echo "Logs outside the journal: files written since $(date -d "@$since" '+%Y-%m-%d %H:%M:%S %Z')."
+	fi
+	echo
+	printf '%s\n' "${MANIFEST[@]}"
+} >"$B/MANIFEST.txt"
 
 # --- masking ---
 
