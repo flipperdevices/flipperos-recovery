@@ -26,8 +26,8 @@ JOB = {"$ref": "#/components/schemas/Job"}
 
 # What a value of each kind is, beyond its pattern.
 KIND_TEXT = {
-    "profile": "A profile, such as @Minimal.",
-    "snapshot": "A snapshot, such as @snapshots/@Minimal_2026-12-08.",
+    "profile": "A profile, such as @Basic.",
+    "snapshot": "A snapshot, such as @snapshots/@Basic_2026-12-08.",
     "name": "A new profile name: @ and letters, digits, . _ + -.",
     "boot": "A boot ID, 32 hex digits.",
     "build": "A build number.",
@@ -42,14 +42,14 @@ KIND_TEXT = {
 }
 
 EXAMPLES = {
-    "profile": "@Minimal",
-    "snapshot": "@snapshots/@Minimal_2026-12-08",
-    "name": "@Minimal-Copy",
+    "profile": "@Basic",
+    "snapshot": "@snapshots/@Basic_2026-12-08",
+    "name": "@Basic-Copy",
     "boot": "0123456789abcdef0123456789abcdef",
     "build": "1371",
-    "entry": "flipperos-Minimal-7.4.0+3.conf",
+    "entry": "flipperos-Basic-7.4.0+3.conf",
     "volume": "/dev/sda3",
-    "mount": "/mnt/recovery/@Minimal",
+    "mount": "/mnt/recovery/@Basic",
     "upload": "71cdb73304511054",
     "text": "MyNetwork",
     "note": "The screen stayed black after the update.",
