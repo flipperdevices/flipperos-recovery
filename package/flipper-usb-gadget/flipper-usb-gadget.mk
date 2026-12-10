@@ -12,7 +12,7 @@
 # cache and build directory forever, so it would never pick up a new commit.
 # Override to test a different revision:
 #   make FLIPPER_USB_GADGET_VERSION=<sha>
-FLIPPER_USB_GADGET_VERSION ?= 1ebbb67681dd504ea0db2423c0936a4c79980e59
+FLIPPER_USB_GADGET_VERSION ?= 50659fa7e2fe43b7bb8b33c7b1d2b8fc7a84380c
 FLIPPER_USB_GADGET_SITE = https://github.com/flipperdevices/flipperone-linux-build-scripts.git
 FLIPPER_USB_GADGET_SITE_METHOD = git
 # Upstream ships no LICENSE file and no SPDX headers, so there is nothing to
