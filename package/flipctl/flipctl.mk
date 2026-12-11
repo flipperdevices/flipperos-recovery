@@ -10,7 +10,7 @@
 # Buildroot's version-keyed download cache and build directory forever, so it
 # would never pick up a new commit. Override to test a different revision:
 #   make FLIPCTL_VERSION=<sha>
-FLIPCTL_VERSION ?= badd941154b0e039d21d2d7f5a573f070f96fe1f
+FLIPCTL_VERSION ?= dfb609407a4c3b8defb8c057028cc921ba4afeaa
 FLIPCTL_SITE = https://github.com/flipperdevices/flipctl-slint.git
 FLIPCTL_SITE_METHOD = git
 
