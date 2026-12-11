@@ -9,7 +9,7 @@
 # on VERSION, so a literal `dev` is fetched once and then never re-fetched or
 # rebuilt however far upstream moves. Override to test a revision:
 #   make FLIPPER_BTRFS_TOOLS_VERSION=<sha>
-FLIPPER_BTRFS_TOOLS_VERSION ?= cc2ac92cea537290c6f4a86fdc4803751ff84a05
+FLIPPER_BTRFS_TOOLS_VERSION ?= b3f8f5c3640b9ec5a1c970d65a5b8857d5afb772
 FLIPPER_BTRFS_TOOLS_SITE = https://github.com/flipperdevices/flipperos-btrfs-tools.git
 FLIPPER_BTRFS_TOOLS_SITE_METHOD = git
 FLIPPER_BTRFS_TOOLS_LICENSE = MIT
