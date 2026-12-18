@@ -219,7 +219,7 @@ BR2_PACKAGE_LIBGPIOD2_TOOLS=y
 
 # flipctl on the panel, without app hosting. Custom package in package/flipctl,
 # git-fetched at a pinned FLIPCTL_VERSION (overridable on the make command line).
-# The unit and its recovery drop-in ship from the flipctl-slint repo.
+# The unit and its recovery drop-in ship from the flipctl repo.
 BR2_PACKAGE_FLIPCTL=y
 
 # The recovery web page and its API on port 80. Custom package in

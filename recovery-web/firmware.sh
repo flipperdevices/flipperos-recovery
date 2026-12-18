@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 Flipper FZCO
 #
 # The parts outside the profiles, checked and written the way flipctl's Update
-# FlipperOS screen does it (flipctl-slint crates/flipper-ui/src/component.rs):
+# FlipperOS screen does it (flipctl crates/flipper-ui/src/component.rs):
 #   firmware.sh check <channel>          one JSON record per part
 #   firmware.sh update <part> <channel>  write the channel's newest build of a part
 #   firmware.sh flash <part> <file>      write a part from a file, or with part

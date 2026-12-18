@@ -16,7 +16,7 @@ in the Buildroot defconfig, and the USB-gadget files
 ([flipperone-linux-build-scripts](https://github.com/flipperdevices/flipperone-linux-build-scripts))
 the btrfs profile/snapshot tooling
 ([flipperos-btrfs-tools](https://github.com/flipperdevices/flipperos-btrfs-tools))
-and the panel UI ([flipctl-slint](https://github.com/flipperdevices/flipctl-slint))
+and the panel UI ([flipctl](https://github.com/flipperdevices/flipctl))
 in their package `.mk` files. The build produces:
 
 - `output/images/rootfs.cpio` / `rootfs.cpio.zst` - the initramfs (kernel needs `CONFIG_RD_ZSTD`)
@@ -385,7 +385,7 @@ produce the same image.
 | [flipper-linux-kernel](https://github.com/flipperdevices/flipper-linux-kernel) | `BR2_{LINUX_KERNEL,KERNEL_HEADERS}_CUSTOM_REPO_VERSION` in [`configs/flipperos_recovery_defconfig`](configs/flipperos_recovery_defconfig) | the kernel **and** the uapi headers |
 | [flipperone-linux-build-scripts](https://github.com/flipperdevices/flipperone-linux-build-scripts) | `FLIPPER_USB_GADGET_VERSION` in [`package/flipper-usb-gadget`](package/flipper-usb-gadget) | USB-gadget files + the kernel-config fragments |
 | [flipperos-btrfs-tools](https://github.com/flipperdevices/flipperos-btrfs-tools) | `FLIPPER_BTRFS_TOOLS_VERSION` in [`package/flipper-btrfs-tools`](package/flipper-btrfs-tools) | btrfs profile/snapshot tooling |
-| [flipctl-slint](https://github.com/flipperdevices/flipctl-slint) | `FLIPCTL_VERSION` in [`package/flipctl`](package/flipctl) | the panel UI, its unit and recovery drop-in |
+| [flipctl](https://github.com/flipperdevices/flipctl) | `FLIPCTL_VERSION` in [`package/flipctl`](package/flipctl) | the panel UI, its unit and recovery drop-in |
 
 A **branch name would not work** for the four package-style sources: Buildroot
 keys both the download cache entry and the build directory on `VERSION`, and its

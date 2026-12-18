@@ -11,7 +11,7 @@
 # would never pick up a new commit. Override to test a different revision:
 #   make FLIPCTL_VERSION=<sha>
 FLIPCTL_VERSION ?= dfb609407a4c3b8defb8c057028cc921ba4afeaa
-FLIPCTL_SITE = https://github.com/flipperdevices/flipctl-slint.git
+FLIPCTL_SITE = https://github.com/flipperdevices/flipctl.git
 FLIPCTL_SITE_METHOD = git
 
 # The binary is a workspace member and cargo cannot install from a virtual

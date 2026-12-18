@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 Flipper FZCO
 #
 # The FlipperOS installer, found and booted the way flipctl's system update does
-# it (flipctl-slint crates/flipper-ui/src/update.rs and boot.rs):
+# it (flipctl crates/flipper-ui/src/update.rs and boot.rs):
 #   installer.sh check <channel>              JSON: the channel's newest installer
 #   installer.sh run <channel> [--dry-run]    download it and kexec into it
 #   installer.sh image <file> [--dry-run]     kexec into an installer given as a file
